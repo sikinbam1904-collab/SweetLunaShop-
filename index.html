@@ -5,17 +5,17 @@
     <meta charset="UTF-8">
     <meta http-equiv="Cache-Control" content="no-store">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>𝙈𝙮 𝙡𝙖𝙣𝙙 ♡</title>
+    <title>Sweetlluna Shop ♡</title>
     <!-- Social Preview: ค่าเริ่มต้นจะถูกอัปเดตจาก site_config/main เมื่อหน้าเว็บโหลด -->
-    <meta name="description" id="metaDescription" content="ยินดีต้อนรับสู่เว็บไซต์ของร้านค่ะ ♡">
-    <meta property="og:title" id="ogTitle" content="𝙈𝙮 𝙡𝙖𝙣𝙙 ♡">
-    <meta property="og:description" id="ogDescription" content="ยินดีต้อนรับสู่เว็บไซต์ของร้านค่ะ ♡">
+    <meta name="description" id="metaDescription" content="">
+    <meta property="og:title" id="ogTitle" content="Sweetlluna Shop ♡">
+    <meta property="og:description" id="ogDescription" content="Sweetlluna Shop ♡">
     <meta property="og:image" id="ogImage" content="">
     <meta property="og:type" content="website">
     <meta property="og:url" id="ogUrl" content="">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" id="twitterTitle" content="𝙈𝙮 𝙡𝙖𝙣𝙙 ♡">
-    <meta name="twitter:description" id="twitterDescription" content="ยินดีต้อนรับสู่เว็บไซต์ของร้านค่ะ ♡">
+    <meta name="twitter:title" id="twitterTitle" content="Sweetlluna Shop ♡">
+    <meta name="twitter:description" id="twitterDescription" content="">
     <meta name="twitter:image" id="twitterImage" content="">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -5374,5 +5374,208 @@
             document.addEventListener('touchstart', startAutoMusic, { once: true });
         };
     </script>
+
+<script id="maison-fast-startup-v1">
+(function () {
+    'use strict';
+    const CACHE_KEY = 'maison_site_config_last_good_v1';
+    const CONFIG_TIMEOUT_MS = 5000;
+    let configRequest = null;
+    let retryBanner = null;
+
+    function readCachedConfig() {
+        try {
+            const raw = localStorage.getItem(CACHE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            return parsed && parsed.version === 1 && parsed.config && typeof parsed.config === 'object'
+                ? parsed.config : null;
+        } catch (error) {
+            console.warn('[Startup] อ่านข้อมูลสำรองไม่ได้:', error);
+            return null;
+        }
+    }
+
+    function writeCachedConfig(config) {
+        try {
+            if (config && typeof config === 'object') {
+                localStorage.setItem(CACHE_KEY, JSON.stringify({
+                    version: 1,
+                    savedAt: Date.now(),
+                    config: config
+                }));
+            }
+        } catch (error) {
+            console.warn('[Startup] บันทึกข้อมูลสำรองไม่ได้:', error);
+        }
+    }
+
+    function showRetryBanner(message) {
+        if (!document.body) return;
+        if (!retryBanner) {
+            retryBanner = document.createElement('div');
+            retryBanner.id = 'maisonCloudRetryBanner';
+            retryBanner.style.cssText = [
+                'position:fixed','top:12px','left:50%','transform:translateX(-50%)',
+                'z-index:99999','width:min(94vw,430px)','padding:12px 14px',
+                'border-radius:16px','background:#fff','color:#654f5c',
+                'box-shadow:0 8px 28px rgba(0,0,0,.16)','border:1px solid #f0c8dc',
+                'display:flex','align-items:center','gap:10px','font:600 12px/1.45 sans-serif'
+            ].join(';');
+            const label = document.createElement('span');
+            label.id = 'maisonCloudRetryMessage';
+            label.style.flex = '1';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'ลองอีกครั้ง';
+            button.style.cssText = 'border:0;border-radius:10px;padding:9px 12px;background:#d870b8;color:white;font-weight:700;white-space:nowrap';
+            button.addEventListener('click', async function () {
+                button.disabled = true;
+                button.textContent = 'กำลังเชื่อมต่อ...';
+                const ok = await (typeof window.retryMaisonFirebaseLoad === 'function'
+                    ? window.retryMaisonFirebaseLoad()
+                    : refreshCloudConfig());
+                if (!ok) {
+                    button.disabled = false;
+                    button.textContent = 'ลองอีกครั้ง';
+                }
+            });
+            retryBanner.append(label, button);
+            document.body.appendChild(retryBanner);
+        }
+        const label = retryBanner.querySelector('#maisonCloudRetryMessage');
+        if (label) label.textContent = message || 'กำลังเชื่อมต่อระบบข้อมูลไม่สำเร็จ ข้อมูลที่แสดงอาจเป็นข้อมูลสำรอง';
+    }
+
+    function hideRetryBanner() {
+        if (retryBanner) {
+            retryBanner.remove();
+            retryBanner = null;
+        }
+    }
+
+    async function refreshCloudConfig() {
+        if (configRequest) return configRequest;
+        if (!window.db && typeof db === 'undefined') return false;
+        if (typeof db === 'undefined' || !db) {
+            showRetryBanner('ยังเชื่อมต่อฐานข้อมูลไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
+            return false;
+        }
+
+        configRequest = (async function () {
+            let timer;
+            try {
+                const timeout = new Promise((_, reject) => {
+                    timer = setTimeout(() => reject(new Error('โหลดการตั้งค่าเกินเวลาที่กำหนด')), CONFIG_TIMEOUT_MS);
+                });
+                const request = db.collection('site_config').doc('main').get({ source: 'server' });
+                const snap = await Promise.race([request, timeout]);
+
+                if (snap && snap.exists) {
+                    const fresh = mergeConfig(snap.data());
+                    siteConfig = fresh;
+                    configNeedsMigration = false;
+                    applyConfigToUI();
+                    writeCachedConfig(snap.data());
+                }
+                hideRetryBanner();
+                return true;
+            } catch (error) {
+                console.warn('[Startup] Cloud config unavailable; keep last known config:', error);
+                showRetryBanner('เชื่อมต่อข้อมูลร้านไม่สำเร็จ กำลังแสดงข้อมูลที่บันทึกไว้');
+                return false;
+            } finally {
+                clearTimeout(timer);
+                configRequest = null;
+            }
+        })();
+        return configRequest;
+    }
+
+    // Apply last-known-good settings immediately, before waiting for the network.
+    const cachedConfig = readCachedConfig();
+    if (cachedConfig && typeof siteConfig !== 'undefined') {
+        try {
+            siteConfig = mergeConfig(cachedConfig);
+            if (typeof applyConfigToUI === 'function') applyConfigToUI();
+        } catch (error) {
+            console.warn('[Startup] ใช้ข้อมูลสำรองไม่ได้:', error);
+        }
+    }
+
+    // Replace the old blocking loader: listeners start immediately, while the
+    // site-config refresh runs in the background and never holds the page open.
+    function startMaisonFastStartup() {
+        try { updateClock(); } catch (_) {}
+
+        let firebaseOk = false;
+        try { firebaseOk = initializeFirebaseSafely(); } catch (error) {
+            console.error('[Startup] Firebase initialization failed:', error);
+        }
+
+        if (firebaseOk) {
+            // Firestore listeners reconnect automatically after temporary network loss.
+            try { initFirebaseReviews(); } catch (e) { console.error(e); }
+            try { initFirebaseReviewHighlights(); } catch (e) { console.error(e); }
+            try { initFirebaseQueues(); } catch (e) { console.error(e); }
+            try { initFirebasePoints(); } catch (e) { console.error(e); }
+            try { initFirebaseProducts(); } catch (e) { console.error(e); }
+        } else {
+            showRetryBanner('ยังเชื่อมต่อ Firebase ไม่ได้ หน้าเว็บจะแสดงข้อมูลที่มีอยู่ก่อน');
+        }
+
+        // Do not make visitors wait for every Firestore collection before seeing the page.
+        requestAnimationFrame(function () {
+            setTimeout(function () {
+                try { hideDataLoadingScreen(); } catch (e) { console.warn(e); }
+            }, 80);
+        });
+
+        if (firebaseOk) {
+            // Fetch current settings in the background; cache remains visible if cloud is slow.
+            refreshCloudConfig();
+        }
+
+        setInterval(updateClock, 10000);
+        try { restartParticleTimer(); } catch (_) {}
+
+        const startAutoMusic = () => {
+            try {
+                const cfg = customization().music;
+                if (cfg.enabled !== false && cfg.autoStart !== false && !isPlaying && String(cfg.url || '').trim()) {
+                    bgMusic.play().catch(e => console.log('รออนุญาตเล่นเสียง...'));
+                }
+            } catch (error) { console.warn(error); }
+        };
+        document.addEventListener('click', startAutoMusic, { once: true });
+        document.addEventListener('touchstart', startAutoMusic, { once: true });
+    }
+    // Start as soon as the HTML is parsed; do not wait for images and other
+    // non-essential resources to finish downloading.
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startMaisonFastStartup, { once: true });
+    } else {
+        startMaisonFastStartup();
+    }
+
+    // Keep the local copy fresh after an administrator successfully saves settings.
+    if (typeof saveSiteConfigToFirestore === 'function') {
+        const originalSave = saveSiteConfigToFirestore;
+        saveSiteConfigToFirestore = async function () {
+            const ok = await originalSave.apply(this, arguments);
+            if (ok && typeof siteConfig !== 'undefined') writeCachedConfig(siteConfig);
+            return ok;
+        };
+    }
+
+    window.retryMaisonFirebaseLoad = async function () {
+        if (typeof initializeFirebaseSafely === 'function') {
+            try { initializeFirebaseSafely(); } catch (_) {}
+        }
+        return refreshCloudConfig();
+    };
+})();
+</script>
+
 </body>
 </html>
